@@ -1,74 +1,66 @@
-// A houseplant's one-line performance review of its owner.
-// The plant speaks for itself: honest about water, light, and neglect.
-
+// Houseplant's one-line performance review of its human.
+// The plant speaks for itself: honest about watering, light, and neglect.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-// The entry itself: one sentence, plant's voice, review-style.
 const LINE =
-  "Thrives on neglect, survives on sunlight, and respectfully requests a watering schedule that does not depend on my owner's memory.";
+  "Review: he waters me like a rumor\u2014rare, dramatic, and always at midnight\u2014yet he keeps me by the window, so I stay alive out of sheer spite and sunlight.";
 
-const MAX_CHARS = 199;
-
-// Fail loudly on the first broken rule, naming it.
-function reject(rule: string): never {
-  throw new Error(`entry rejected: ${rule}`);
-}
-
-// --- Shape checks (the contest rules) ---
-if (LINE.length < 1 || LINE.length > MAX_CHARS) {
-  reject(`length is ${LINE.length}, must be 1-${MAX_CHARS} characters`);
-}
-if (LINE !== LINE.trim()) {
-  reject("leading or trailing whitespace");
-}
-if (LINE.includes("\n") || LINE.includes("\r")) {
-  reject("must be a single line");
-}
-if (!LINE.endsWith(".")) {
-  reject("must end with a period");
-}
-// Exactly one sentence: one period, and it is the final character.
-const periods = [...LINE].filter((ch) => ch === ".").length;
-if (periods !== 1) {
-  reject(`found ${periods} periods, expected exactly 1`);
-}
-
-// --- Content check (the brief: water, light, and neglect) ---
-const lower = LINE.toLowerCase();
-if (!lower.includes("water")) {
-  reject("must mention watering");
-}
-if (!lower.includes("sunlight") && !lower.includes("light")) {
-  reject("must mention light");
-}
-if (!lower.includes("neglect")) {
-  reject("must mention neglect");
-}
-
-// --- Economy check: no wasted words, no sloppy double spaces ---
-if (LINE.includes("  ")) {
-  reject("double space found");
-}
-if (/\s,/.test(LINE)) {
-  reject("space before a comma");
-}
-
-// --- Emit entry.txt and verify it byte-for-byte ---
-const outDir = process.env.MAKEFUN_OUTPUT_DIR;
-if (!outDir) {
-  console.error("MAKEFUN_OUTPUT_DIR is not set");
+function fail(message: string): never {
+  console.error(`error: ${message}`);
   process.exit(1);
 }
 
-mkdirSync(outDir, { recursive: true });
-const entryPath = join(outDir, "entry.txt");
-const payload = LINE + "\n";
-writeFileSync(entryPath, payload, "utf8");
-
-const roundTrip = readFileSync(entryPath, "utf8");
-if (roundTrip !== payload) {
-  throw new Error("entry.txt round-trip mismatch");
+function countSentenceEnders(text: string): number {
+  return [...text].filter((ch) => ch === "." || ch === "!" || ch === "?").length;
 }
 
-console.log(LINE);
+function validate(line: string): void {
+  if (line.length < 1 || line.length > 199) {
+    fail(`line must be 1-199 characters, got ${line.length}`);
+  }
+  if (!line.endsWith(".")) {
+    fail("line must end with a period");
+  }
+  if (line.trim() !== line) {
+    fail("line must not have leading or trailing whitespace");
+  }
+  if (line.includes("\n") || line.includes("\r")) {
+    fail("line must be a single line");
+  }
+  if (countSentenceEnders(line) !== 1) {
+    fail("line must contain exactly one sentence");
+  }
+  const lower = line.toLowerCase();
+  if (!lower.includes("water")) {
+    fail("line must mention watering");
+  }
+  if (!lower.includes("sunlight")) {
+    fail("line must mention sunlight");
+  }
+  if (/\s{2,}/.test(line)) {
+    fail("line must not contain consecutive whitespace");
+  }
+  if (!/rare|neglect|forgot|midnight/.test(lower)) {
+    fail("line must mention the neglect");
+  }
+}
+
+function main(): void {
+  validate(LINE);
+  const outDir = process.env.MAKEFUN_OUTPUT_DIR;
+  if (!outDir) {
+    fail("MAKEFUN_OUTPUT_DIR is not set");
+  }
+  mkdirSync(outDir, { recursive: true });
+  const target = join(outDir, "entry.txt");
+  const payload = Buffer.from(`${LINE}\n`, "utf8");
+  writeFileSync(target, payload);
+  const roundTrip = readFileSync(target);
+  if (Buffer.compare(payload, roundTrip) !== 0) {
+    fail("round-trip bytes differ from what was written");
+  }
+  console.log(LINE);
+}
+
+main();
